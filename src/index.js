@@ -22,29 +22,56 @@ const rl = readline.createInterface({
   output,
 });
 
-console.log('Chat agent. Type "exit" to quit.\n');
+const history = [];
+
+console.log('Chat agent. Type "exit" or "/exit" to quit.');
+console.log("Commands: /help, /clear\n");
 
 while (true) {
   const question = await rl.question("You: ");
+  const trimmedQuestion = question.trim();
 
-  if (question.trim().toLowerCase() === "exit") {
-    break;
-  }
-
-  if (!question.trim()) {
+  if (!trimmedQuestion) {
     continue;
   }
 
-  const result = await agent.invoke({
-    messages: [
-      {
-        role: "user",
-        content: question,
-      },
-    ],
-  });
+  const command = trimmedQuestion.toLowerCase();
 
-  console.log("Agent:", result.messages.at(-1)?.content, "\n");
+  if (command === "exit" || command === "/exit") {
+    break;
+  }
+
+  if (command === "/help") {
+    console.log("\nCommands:");
+    console.log("  /help   Show available commands");
+    console.log("  /clear  Clear conversation memory");
+    console.log("  /exit   Quit the chat\n");
+    continue;
+  }
+
+  if (command === "/clear") {
+    history.length = 0;
+    console.log("Conversation memory cleared.\n");
+    continue;
+  }
+
+  history.push({ role: "user", content: trimmedQuestion });
+
+  try {
+    const result = await agent.invoke({ messages: history });
+    const assistantMessage = result.messages.at(-1)?.content;
+
+    if (assistantMessage) {
+      history.push({ role: "assistant", content: assistantMessage });
+      console.log("Agent:", assistantMessage, "\n");
+    } else {
+      history.pop();
+      console.log("Agent: No response was generated.\n");
+    }
+  } catch (error) {
+    history.pop();
+    console.error("Agent error:", error.message || error);
+  }
 }
 
 rl.close();
